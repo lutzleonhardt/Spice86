@@ -15,12 +15,12 @@ public class EmmPage {
     }
 
     /// <summary>
-    /// THe page's memory content.
+    /// The page's memory content.
     /// </summary>
     public Ram PageMemory { get; }
 
     /// <summary>
     /// The logical page number, for book keeping inside our dictionaries.
     /// </summary>
-    public ushort PageNumber { get; set; } = ExpandedMemoryManager.EmmNullPage;
+    public ushort PageNumber { get; set; } = EMM.EmmNullPage;
 }

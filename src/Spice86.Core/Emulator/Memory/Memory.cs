@@ -184,6 +184,11 @@ public class Memory : Indexable.Indexable, IMemory {
         get;
     }
 
+    /// <summary>
+    /// Is A20 gate rollover enabled or not
+    /// </summary>
+    public bool IsA20Enabled { get; set; }
+
     /// <inheritdoc/>
     public void RegisterMapping(uint baseAddress, uint size, IMemoryDevice memoryDevice) {
         uint endAddress = baseAddress + size;

@@ -143,4 +143,7 @@ public sealed class Configuration {
     /// </summary>
     [Option(nameof(StructureFile), Default = null, Required = false, HelpText = "Specify a C header file to be used for structure information")]
     public string? StructureFile { get; init; }
+
+    [Option(nameof(Xms), Default = false, Required = false, HelpText = "Enable XMS")]
+    public bool Xms { get; init; }
 }
