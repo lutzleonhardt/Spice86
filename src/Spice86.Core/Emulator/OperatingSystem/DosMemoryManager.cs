@@ -110,16 +110,22 @@ public class DosMemoryManager {
     /// </summary>
     public ushort PspSegment => _pspSegment;
 
-    internal void Init(ushort pspSegment, ushort lastFreeSegment) {
-        ushort startSegment = (ushort)(pspSegment - 1);
+    internal void Init(ushort envBlockSegment, ushort pspSegment, ushort lastFreeSegment) {
         _pspSegment = pspSegment;
-        ushort size = (ushort)(lastFreeSegment - startSegment);
-        _start = GetDosMemoryControlBlockFromSegment(startSegment);
-
+        
+        ushort mcbEnvBlockSegment = (ushort)(envBlockSegment - 1);
+        _start = GetDosMemoryControlBlockFromSegment(mcbEnvBlockSegment);
         // size -1 because the mcb itself takes 16 bytes which is 1 paragraph
-        _start.Size = (ushort)(size - 1);
-        _start.SetFree();
-        _start.SetLast();
+        _start.Size = (ushort)(_pspSegment - envBlockSegment - 1);
+        _start.PspSegment = _pspSegment;
+        _start.SetNonLast();
+        
+        ushort mcbPspSegment = (ushort)(_pspSegment - 1);
+        var next = GetDosMemoryControlBlockFromSegment(mcbPspSegment);
+        // size -1 because the mcb itself takes 16 bytes which is 1 paragraph
+        next.Size = (ushort)(lastFreeSegment - mcbPspSegment - 1);
+        next.SetFree();
+        next.SetLast();
     }
 
     /// <summary>
@@ -128,10 +134,10 @@ public class DosMemoryManager {
     /// <param name="blockSegment">The segment number of the MCB.</param>
     /// <param name="requestedSize">The new size for the MCB, in bytes.</param>
     /// <returns>Whether the operation was successful.</returns>
-    public bool ModifyBlock(ushort blockSegment, ushort requestedSize) {
+    public ushort ModifyBlock(ushort blockSegment, ushort requestedSize) {
         DosMemoryControlBlock block = GetDosMemoryControlBlockFromSegment(blockSegment);
         if (!CheckValidOrLogError(block)) {
-            return false;
+            return block.Size;
         }
 
         // Make the block the biggest it can get
@@ -139,14 +145,14 @@ public class DosMemoryManager {
             if (_loggerService.IsEnabled(Serilog.Events.LogEventLevel.Error)) {
                 _loggerService.Error("Could not join MCB {Block}", block);
             }
-            return false;
+            return block.Size;
         }
 
         if (block.Size < requestedSize - 1) {
             if (_loggerService.IsEnabled(Serilog.Events.LogEventLevel.Error)) {
                 _loggerService.Error("MCB {Block} is too small for requested size {RequestedSize}", block.Size, requestedSize);
             }
-            return false;
+            return block.Size;
         }
 
         if (block.Size > requestedSize) {
@@ -154,7 +160,7 @@ public class DosMemoryManager {
         }
 
         block.PspSegment = _pspSegment;
-        return true;
+        return 0;
     }
 
     private bool CheckValidOrLogError(DosMemoryControlBlock? block) {

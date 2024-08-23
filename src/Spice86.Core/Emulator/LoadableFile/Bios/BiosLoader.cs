@@ -43,7 +43,7 @@ public class BiosLoader : ExecutableFileLoader {
     /// <param name="file">The path to the BIOS file to load.</param>
     /// <param name="arguments">Ignored for BIOS files.</param>
     /// <returns>The loaded BIOS file as a byte array.</returns>
-    public override byte[] LoadFile(string file, string? arguments) {
+    public override byte[] LoadFile(string file, string? arguments, bool isOverlay = false) {
         byte[] bios = ReadFile(file);
         uint physicalStartAddress = MemoryUtils.ToPhysicalAddress(CodeSegment, 0);
         _memory.LoadData(physicalStartAddress, bios);

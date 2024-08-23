@@ -21,8 +21,8 @@ public class SystemClockInt1AHandler : InterruptHandler {
     /// <param name="timerHandler">The timer interrupt handler.</param>
     public SystemClockInt1AHandler(IMemory memory, Cpu cpu, ILoggerService loggerService, TimerInt8Handler timerHandler) : base(memory, cpu, loggerService) {
         _timerHandler = timerHandler;
-        AddAction(0x00, SetSystemClockCounter);
-        AddAction(0x01, GetSystemClockCounter);
+        AddAction(0x00, GetSystemClockCounter);
+        AddAction(0x01, SetSystemClockCounter);
         AddAction(0x81, TandySoundSystemUnhandled);
         AddAction(0x82, TandySoundSystemUnhandled);
         AddAction(0x83, TandySoundSystemUnhandled);

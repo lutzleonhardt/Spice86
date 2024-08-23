@@ -50,11 +50,19 @@ public class PspGenerator {
         // Load the command-line arguments into the PSP.
         _memory.LoadData(pspAddress + DTA_OR_COMMAND_LINE_OFFSET, ArgumentsToDosBytes(arguments));
 
+        
+        const ushort envBlockSize = 16; //Blocks of 16 Byte
+        var envBlockSegment = (ushort)(pspSegment - envBlockSize - 1);
+        byte[] envBlock = _environmentBlockGenerator.BuildEnvironmentBlock();
+        var envBlockAddress = MemoryUtils.ToPhysicalAddress(envBlockSegment, 0);
+        _memory.LoadData(envBlockAddress, envBlock);
+
+        
         // Copy the DOS env vars into the PSP.
-        _memory.LoadData(pspAddress + ENVIRONMENT_SEGMENT_OFFSET, _environmentBlockGenerator.BuildEnvironmentBlock());
+        _memory.LoadData(pspAddress + ENVIRONMENT_SEGMENT_OFFSET, BitConverter.GetBytes(envBlockSegment));
 
         // Initialize the memory manager with the PSP segment and the last free segment value.
-        _dosMemoryManager.Init(pspSegment, lastFreeSegment);
+        _dosMemoryManager.Init(envBlockSegment, pspSegment, lastFreeSegment);
 
         // Set the disk transfer area address to the command-line offset in the PSP.
         _dosFileManager.SetDiskTransferAreaAddress(pspSegment, DTA_OR_COMMAND_LINE_OFFSET);

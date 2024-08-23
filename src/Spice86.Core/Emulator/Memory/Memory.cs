@@ -3,6 +3,8 @@
 using Spice86.Core.Emulator.InternalDebugger;
 using Spice86.Core.Emulator.Memory.Indexer;
 
+using System.Diagnostics;
+
 /// <summary>
 /// Represents the memory bus of the IBM PC.
 /// </summary>
@@ -66,15 +68,23 @@ public class Memory : Indexable.Indexable, IMemory {
         }
     }
 
+    public static readonly HashSet<uint> bp = [];
+    
     /// <inheritdoc/>
     public byte this[uint address] {
         get {
             address = A20Gate.TransformAddress(address);
             MemoryBreakpoints.MonitorReadAccess(address);
+            if (bp.Contains(address)) {
+                Debugger.Break();
+            }
             return _memoryDevices[address].Read(address);
         }
         set {
             address = A20Gate.TransformAddress(address);
+            if (bp.Contains(address)) {
+                Debugger.Break();
+            }
             CurrentlyWritingByte = value;
             MemoryBreakpoints.MonitorWriteAccess(address);
             _memoryDevices[address].Write(address, value);

@@ -128,6 +128,7 @@ public sealed class ProgramExecutor : IProgramExecutor {
                 Machine.Dos.EnvironmentVariables,
                 Machine.Dos.FileManager,
                 Machine.Dos.MemoryManager,
+                entryPointSegment, 
                 entryPointSegment);
         }
 

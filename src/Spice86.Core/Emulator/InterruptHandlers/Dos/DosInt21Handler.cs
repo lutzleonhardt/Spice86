@@ -1,5 +1,7 @@
 ﻿namespace Spice86.Core.Emulator.InterruptHandlers.Dos;
 
+using Microsoft.VisualBasic.CompilerServices;
+
 using Serilog.Events;
 
 using Spice86.Core.Emulator.CPU;
@@ -7,17 +9,20 @@ using Spice86.Core.Emulator.Devices.Video;
 using Spice86.Core.Emulator.Errors;
 using Spice86.Core.Emulator.InterruptHandlers;
 using Spice86.Core.Emulator.InterruptHandlers.Input.Keyboard;
+using Spice86.Core.Emulator.LoadableFile.Dos.Exe;
 using Spice86.Core.Emulator.Memory;
 using Spice86.Core.Emulator.OperatingSystem;
 using Spice86.Core.Emulator.OperatingSystem.Devices;
 using Spice86.Core.Emulator.OperatingSystem.Enums;
 using Spice86.Core.Emulator.OperatingSystem.Structures;
+using Spice86.Logging;
 using Spice86.Shared.Interfaces;
 using Spice86.Shared.Utils;
 
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 
 /// <summary>
@@ -78,6 +83,7 @@ public class DosInt21Handler : InterruptHandler {
         AddAction(0x1B, GetAllocationInfoForDefaultDrive);
         AddAction(0x1C, GetAllocationInfoForAnyDrive);
         AddAction(0x25, SetInterruptVector);
+        AddAction(0x29, () => {});
         AddAction(0x2A, GetDate);
         AddAction(0x2C, GetTime);
         AddAction(0x2F, GetDiskTransferAddress);
@@ -103,10 +109,12 @@ public class DosInt21Handler : InterruptHandler {
         AddAction(0x48, () => AllocateMemoryBlock(true));
         AddAction(0x49, () => FreeMemoryBlock(true));
         AddAction(0x4A, () => ModifyMemoryBlock(true));
+        AddAction(0x4B, () => DosExec(true));
         AddAction(0x4C, QuitWithExitCode);
         AddAction(0x4E, () => FindFirstMatchingFile(true));
         AddAction(0x4F, () => FindNextMatchingFile(true));
         AddAction(0x51, GetPspAddress);
+        AddAction(0x58, () => {});
         AddAction(0x62, GetPspAddress);
     }
 
@@ -298,6 +306,8 @@ public class DosInt21Handler : InterruptHandler {
         }
         State.AX = res.UsableSpaceSegment;
     }
+    
+    
 
     /// <summary>
     /// Changes the current directory to the one pointed by DS:DX.
@@ -686,20 +696,53 @@ public class DosInt21Handler : InterruptHandler {
             LoggerService.Verbose("MODIFY MEMORY BLOCK {Size}, {BlockSegment}", requestedSize, blockSegment);
         }
         SetCarryFlag(false, calledFromVm);
-        if (!_dosMemoryManager.ModifyBlock((ushort)(blockSegment - 1), requestedSize)) {
+        ushort blockSize = _dosMemoryManager.ModifyBlock((ushort)(blockSegment - 1), requestedSize);
+        if (blockSize > 0) {
             LogDosError(calledFromVm);
             // An error occurred. Report it as not enough memory.
             SetCarryFlag(true, calledFromVm);
             State.AX = 0x08;
-            State.BX = 0;
+            State.BX = blockSize;
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct OverlayParamBlock {
+        public ushort LoadSegment;
+        public ushort Relocation;
+    }
+
+    public void DosExec(bool calledFromVm) {
+        if (State.AL != 3) {
+            throw new NotImplementedException("Only loading of Overlays are supported");
+        }
+        // LoggerService.LogLevelSwitch.MinimumLevel = LogEventLevel.Verbose;
+        string fileName = Memory.GetZeroTerminatedString(MemoryUtils.ToPhysicalAddress(State.DS, State.DX), 256);
+        fileName = "/home/lutz/mm5/data/XEEN.DAT";
+        // ushort loadSegemnt = Memory.UInt16[State.ES, State.BX];
+        // ushort relocate = Memory.UInt16[State.ES, (ushort)(State.BX + 2)];
+        Span<byte> span = Memory.GetSpan((int)MemoryUtils.ToPhysicalAddress(State.ES, State.BX), 4);
+        OverlayParamBlock paramBlock = MemoryMarshal.Read<OverlayParamBlock>(span);
+        var loader = new ExeLoader(Memory,
+                                   Cpu.State,
+                                   LoggerService,
+                                   new EnvironmentVariables(),
+                                   _dosFileManager,
+                                   _dosMemoryManager,
+                                   paramBlock.LoadSegment, 
+                                   paramBlock.Relocation);
+
+        loader.LoadFile(fileName, null, true);
+        State.AX = 0;
+        State.DX = 0;
+        SetCarryFlag(false, calledFromVm);
     }
 
     /// <summary>
     /// Moves a file using a DOS handle. AL specifies the origin of the move, BX the file handle, CX:DX the offset.
     /// </summary>
     /// <returns>
-    /// CF is cleared on success. <br/>
+    // /// CF is cleared on success. <br/>
     /// CF is set on error.
     /// </returns>
     /// <param name="calledFromVm">Whether the code was called by the emulator.</param>
@@ -1017,6 +1060,10 @@ public class DosInt21Handler : InterruptHandler {
                     }
                     break;
                 }
+            case 7: {
+                State.AL = 0xFF;
+            }
+                break;
             case 0xE: {
                     ushort driveNumber = State.BL;
                     if (LoggerService.IsEnabled(LogEventLevel.Verbose)) {

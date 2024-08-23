@@ -87,8 +87,8 @@ public sealed class Configuration {
     /// <summary>
     /// The time multiplier used for speeding up or slowing down the execution of the program.
     /// </summary>
-    [Option('t', nameof(TimeMultiplier), Default = 1, Required = false, HelpText = "<time multiplier> if >1 will go faster, if <1 will go slower.")]
-    public double TimeMultiplier { get; init; }
+    [Option('t', nameof(TimeMultiplier), Default = 100, Required = false, HelpText = "<time multiplier> if >1 will go faster, if <1 will go slower.")]
+    public double TimeMultiplier { get; init; } = 100;
 
     /// <summary>
     /// The memory segment where the program will be loaded. The DOS PSP (Program Segment Prefix) and MCB (Memory Control Block) will be created before it.
@@ -129,7 +129,7 @@ public sealed class Configuration {
     /// <summary>
     /// Determines whether EMS (Expanded Memory Specification) should be enabled or not.
     /// </summary>
-    [Option(nameof(Ems), Default = false, Required = false, HelpText = "Enable EMS")]
+    [Option(nameof(Ems), Default = true, Required = false, HelpText = "Enable EMS")]
     public bool Ems { get; init; }
 
     /// <summary>
@@ -144,6 +144,6 @@ public sealed class Configuration {
     [Option(nameof(StructureFile), Default = null, Required = false, HelpText = "Specify a C header file to be used for structure information")]
     public string? StructureFile { get; init; }
 
-    [Option(nameof(Xms), Default = false, Required = false, HelpText = "Enable XMS")]
+    [Option(nameof(Xms), Default = true, Required = false, HelpText = "Enable XMS")]
     public bool Xms { get; init; }
 }

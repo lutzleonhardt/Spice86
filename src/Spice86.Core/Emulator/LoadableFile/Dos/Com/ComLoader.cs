@@ -42,7 +42,7 @@ public class ComLoader : DosFileLoader {
     /// <param name="file">The file path of the .COM executable file to load.</param>
     /// <param name="arguments">The arguments to pass to the program.</param>
     /// <returns>The bytes of the loaded .COM executable file.</returns>
-    public override byte[] LoadFile(string file, string? arguments) {
+    public override byte[] LoadFile(string file, string? arguments, bool isOverlay = false) {
         new PspGenerator(_memory, _environmentVariables, _dosMemoryManager, _dosFileManager).GeneratePsp(_startSegment, arguments);
         byte[] com = ReadFile(file);
         uint physicalStartAddress = MemoryUtils.ToPhysicalAddress(_startSegment, ComOffset);

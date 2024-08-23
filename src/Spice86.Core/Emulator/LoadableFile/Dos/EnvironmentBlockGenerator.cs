@@ -21,14 +21,8 @@ public class EnvironmentBlockGenerator {
     /// <returns>Byte array containing the process's environment block.</returns>
     public byte[] BuildEnvironmentBlock() {
         byte[] environmentStrings = _environmentVariables.EnvironmentBlock;
-        // Need 2 bytes between strings and path and a null terminator after path.
-        byte[] fullBlock = new byte[environmentStrings.Length + 2];
-
+        byte[] fullBlock = new byte[environmentStrings.Length];
         environmentStrings.CopyTo(fullBlock, 0);
-
-        // Not sure what this is for.
-        fullBlock[environmentStrings.Length] = 1;
-
         return fullBlock;
     }
 }

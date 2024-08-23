@@ -18,6 +18,7 @@ using Spice86.Shared.Utils;
 public class ExeLoader : DosFileLoader {
     private readonly ILoggerService _loggerService;
     private readonly ushort _startSegment;
+    private readonly UInt16 _relocate;
     private readonly EnvironmentVariables _environmentVariables;
     private readonly DosFileManager _dosFileManager;
     private readonly DosMemoryManager _dosMemoryManager;
@@ -32,9 +33,15 @@ public class ExeLoader : DosFileLoader {
     /// <param name="dosFileManager">The DOS file manager.</param>
     /// <param name="dosMemoryManager">The DOS memory manager.</param>
     /// <param name="startSegment">The starting segment for the executable.</param>
-    public ExeLoader(IMemory memory, State state, ILoggerService loggerService, EnvironmentVariables environmentVariables, DosFileManager dosFileManager, DosMemoryManager dosMemoryManager, ushort startSegment) : base(memory, state, loggerService) {
+    public ExeLoader(IMemory memory, State state, ILoggerService loggerService, 
+                     EnvironmentVariables environmentVariables, 
+                     DosFileManager dosFileManager, 
+                     DosMemoryManager dosMemoryManager, 
+                     ushort startSegment,
+                     ushort relocate) : base(memory, state, loggerService) {
         _loggerService = loggerService;
         _startSegment = startSegment;
+        _relocate = relocate;
         _state = state;
         _environmentVariables = environmentVariables;
         _dosFileManager = dosFileManager;
@@ -47,7 +54,7 @@ public class ExeLoader : DosFileLoader {
     /// <param name="file">The path to the EXE file to load.</param>
     /// <param name="arguments">Optional command-line arguments to pass to the program.</param>
     /// <returns>The raw bytes of the loaded EXE file.</returns>
-    public override byte[] LoadFile(string file, string? arguments) {
+    public override byte[] LoadFile(string file, string? arguments, bool isOverlay = false) {
         byte[] exe = ReadFile(file);
         if (_loggerService.IsEnabled(LogEventLevel.Debug)) {
             _loggerService.Debug("Exe size: {ExeSize}", exe.Length);
@@ -62,8 +69,12 @@ public class ExeLoader : DosFileLoader {
         if (_loggerService.IsEnabled(LogEventLevel.Verbose)) {
             _loggerService.Verbose("Read header: {ReadHeader}", exeFile);
         }
+        LoadExeFileInMemory(exeFile, _startSegment, _relocate);
 
-        LoadExeFileInMemory(exeFile, _startSegment);
+        if (isOverlay) {
+            return exe;
+        }
+        
         ushort pspSegment = (ushort)(_startSegment - 0x10);
         SetupCpuForExe(exeFile, _startSegment, pspSegment);
         new PspGenerator(_memory, _environmentVariables, _dosMemoryManager, _dosFileManager).GeneratePsp(pspSegment, arguments);
@@ -72,19 +83,20 @@ public class ExeLoader : DosFileLoader {
         }
         return exe;
     }
+    
 
     /// <summary>
     /// Loads the program image and applies any necessary relocations to it.
     /// </summary>
     /// <param name="exeFile">The EXE file to load.</param>
     /// <param name="startSegment">The starting segment for the program.</param>
-    private void LoadExeFileInMemory(ExeFile exeFile, ushort startSegment) {
+    private void LoadExeFileInMemory(ExeFile exeFile, ushort startSegment, ushort relocate) {
         uint physicalStartAddress = MemoryUtils.ToPhysicalAddress(startSegment, 0);
         _memory.LoadData(physicalStartAddress, exeFile.ProgramImage);
         foreach (SegmentedAddress address in exeFile.RelocationTable) {
             // Read value from memory, add the start segment offset and write back
             uint addressToEdit = MemoryUtils.ToPhysicalAddress(address.Segment, address.Offset) + physicalStartAddress;
-            _memory.UInt16[addressToEdit] += startSegment;
+            _memory.UInt16[addressToEdit] += relocate;
         }
     }
 
